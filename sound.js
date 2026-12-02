@@ -12,7 +12,7 @@
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!stage || !btn || !AC) return;
 
-  const SRC = "assets/sound/";
+  const SRC = ""; // 소리 파일 7개는 저장소 맨 위 폴더에 있다 (index.html 옆)
   const FILES = {
     ambient: "01-ambient-loop.mp3",
     hover: "02-hover-loop.mp3",

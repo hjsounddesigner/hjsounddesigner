@@ -77,7 +77,7 @@ Black Titanium `#111513` · Brushed Silver `#8D9891` · Neon Green `#00E676` · 
 - 클릭 시 `engine:ignite` 이벤트 발생 → 작동음/임팩트 사운드 재생에 사용
 - `window.SoundEngine.hover` — 마우스가 엔진에 가까운 정도 0~1
 
-## Home — SOUND (`sound.js`, `assets/sound/`)
+## Home — SOUND (`sound.js`, 소리 파일 7개는 맨 위 폴더의 `01-…07-*.mp3`)
 
 오른쪽 아래 `Sound` 버튼(모바일은 오른쪽 위)을 눌러야만 소리가 켜진다. 켠 상태는 `localStorage("hj-sound")`에 기억했다가
 다음 방문 때 첫 클릭·터치·키 입력에 이어서 재생(브라우저 자동재생 규칙). 버튼 위에 마우스를 올리면 `헤드폰 권장`.
