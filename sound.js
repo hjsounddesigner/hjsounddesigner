@@ -26,7 +26,7 @@
   const PAD = 0.5;
   const LEVEL = { master: 0.85, ambient: 1, hover: 1, move: 0.6 };
   const REASSEMBLE_AT = 0.8; // 닫히는 소리: 은하가 다시 모이기 시작(0.85초) 직전에 시작 → 1.5초 지점의 '쿵'이 다 모이는 순간(2.25초)에 맞음
-  const VER = "3"; // 소리 파일을 바꾸면 숫자를 올린다 (브라우저가 예전 파일을 쓰지 않게)
+  const VER = "4"; // 소리 파일을 바꾸면 숫자를 올린다 (브라우저가 예전 파일을 쓰지 않게)
   const KEY = "hj-sound";
 
   const store = {
