@@ -1,8 +1,8 @@
 // SOUND ENGINE — The Architecture of Sound.
 // 홈 히어로의 3D 시그니처 오브젝트. 5개 레이어:
 // 01 Outer Frame · 02 Mechanical Ring · 03 Resonance Chamber · 04 Energy Core · 05 Particles
-// 소리는 나중에 붙인다: window.SoundEngine.setLevels({ low, mid, high, volume }) 와
-// "engine:ignite" 이벤트로 연결하면 된다.
+// 소리는 sound.js 가 붙인다: "engine:ignite" 이벤트(클릭)와 window.SoundEngine.hover(엔진 근접 0~1)를 쓴다.
+// (window.SoundEngine.setLevels({ low, mid, high, volume }) 는 소리에 반응하는 연출용으로 남겨 둠)
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -492,11 +492,12 @@ function init() {
     ignite();
   });
 
-  // 나중에 소리를 붙일 자리
+  // 소리 연결 (sound.js)
   window.SoundEngine = {
     setLevels(o) { Object.assign(levels, o); },
     ignite,
     get state() { return state; },
+    get hover() { return hoverNow; },
   };
 
   /* ---------------- visibility ---------------- */
@@ -504,6 +505,7 @@ function init() {
   new IntersectionObserver(([en]) => (visible = en.isIntersecting), { threshold: 0 }).observe(stage);
 
   let state = "BOOT";
+  let hoverNow = 0;
 
   /* ---------------- easing ---------------- */
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -563,6 +565,7 @@ function init() {
     pointerS.y = damp(pointerS.y, pointer.y, 4, dt);
     const cxN = root.position.x / (camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     const hover = pointerIn ? 1 - clamp01(Math.hypot(pointer.x - cxN, pointer.y * 0.8) / 0.5) : 0;
+    hoverNow = hover;
 
     tilt.x = damp(tilt.x, 0.2 - pointerS.y * 0.28 + S * 0.12, 3, dt);
     tilt.y = damp(tilt.y, -0.42 + pointerS.x * 0.4 - S * 0.25, 3, dt);

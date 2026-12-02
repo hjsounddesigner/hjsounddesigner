@@ -73,8 +73,27 @@ Black Titanium `#111513` · Brushed Silver `#8D9891` · Neon Green `#00E676` · 
 - Audio reactive(준비됨): low → 링 속도, mid → 진동판, high → 입자, volume → 코어 밝기
 
 **소리 연결 지점**
-- `window.SoundEngine.setLevels({ low, mid, high, volume })` — 0~1 값, Web Audio AnalyserNode에서 넣으면 됨
+- `window.SoundEngine.setLevels({ low, mid, high, volume })` — 0~1 값, Web Audio AnalyserNode에서 넣으면 됨 (아직 안 씀)
 - 클릭 시 `engine:ignite` 이벤트 발생 → 작동음/임팩트 사운드 재생에 사용
+- `window.SoundEngine.hover` — 마우스가 엔진에 가까운 정도 0~1
+
+## Home — SOUND (`sound.js`, `assets/sound/`)
+
+오른쪽 아래 `Sound` 버튼(모바일은 오른쪽 위)을 눌러야만 소리가 켜진다. 켠 상태는 `localStorage("hj-sound")`에 기억했다가
+다음 방문 때 첫 클릭·터치·키 입력에 이어서 재생(브라우저 자동재생 규칙). 버튼 위에 마우스를 올리면 `헤드폰 권장`.
+
+| 파일 | 언제 | 제어 |
+|---|---|---|
+| `01-ambient-loop.mp3` (20초 루프) | 켜져 있는 동안 계속 | Sound On 때 서서히 커짐 |
+| `02-hover-loop.mp3` (10초 루프) | 마우스가 엔진에 가까울수록 | `SoundEngine.hover` 만큼 |
+| `03-move-loop.mp3` (8초 루프, 모노) | 마우스를 움직이는 동안 | 속도만큼 커지고, HRTF로 마우스 위치에서 들림 |
+| `04-click.mp3` | 클릭 (`engine:ignite`) | 다시 누르면 이전 소리는 짧게 줄이고 새로 재생 |
+| `05-reassemble.mp3` | 클릭 0.85초 뒤 (재조립 시작) | 1.4초에 맞물리는 소리 |
+| `06-sound-on.mp3` / `07-sound-off.mp3` | 버튼 | 끄면 루프를 0.2초 만에 줄이고 1.8초 뒤 오디오 정지 |
+
+- 소리 원칙: 음정 없음, 틱 없음(모든 시작은 부드럽게 부풀어 오름), 저음 과하지 않게, 입체(바이노럴).
+- 루프 파일은 앞뒤 0.5초를 루프의 끝/처음으로 채워 두었다 → `loopStart = 0.5`, `loopEnd = 0.5 + 길이`로 반복하면 이음새 없음.
+- 탭이 숨겨지거나 다른 페이지로 넘어갈 때 소리를 부드럽게 줄인다. 볼륨 밸런스는 `sound.js`의 `LEVEL`.
 
 **레이아웃**: 좌상단 이름 · 우상단 메뉴 · 화면 정중앙 엔진 (HUD·안내 문구 없음)
 **기술**: Three.js 0.170 (CDN importmap) + UnrealBloom 후처리 + GLSL 셰이더. 빌드 도구 없음.
