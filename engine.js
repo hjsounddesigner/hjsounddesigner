@@ -1,10 +1,10 @@
-// SOUND ENGINE — The Architecture of Sound.
-// 홈 히어로의 3D 시그니처 오브젝트. 5개 레이어:
-// 01 Outer Frame · 02 Mechanical Ring · 03 Resonance Chamber · 04 Energy Core · 05 Particles
-// 소리는 sound.js 가 붙인다: "engine:ignite" 이벤트(클릭)와 window.SoundEngine.hover(엔진 근접 0~1)를 쓴다.
+// GREEN COSMOS — 홈 히어로의 3D 장면. 녹색빛 우주:
+// 01 Core(녹색 별빛 코어) · 02 Galaxy(나선팔 입자 + 가스) · 03 Nebula(성운) · 04 Stars(먼 별 + 십자 반짝임)
+// 마우스: 은하가 기울고, 가까이 가면 코어가 밝아지고 빨라진다. 클릭: 코어 점화 → 입자가 퍼졌다가(0~0.32초)
+// 0.85초부터 다시 모인다(~2.25초). 이 타이밍은 sound.js 의 클릭/재조립 소리와 맞춰져 있다.
+// 소리 연결: "engine:ignite" 이벤트(클릭) · window.SoundEngine.hover(근접 0~1) · window.SoundEngine.state
 // (window.SoundEngine.setLevels({ low, mid, high, volume }) 는 소리에 반응하는 연출용으로 남겨 둠)
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
@@ -32,414 +32,400 @@ if (stage && canvas) {
 }
 
 function init() {
-  /* ---------------- palette ---------------- */
-  const C = {
-    void: 0x080b09,
-    blackTi: 0x111513,
-    silver: 0x8d9891,
-    green: 0x00e676,
-    dark: 0x26332b,
-    glass: 0xb8dcc4,
-  };
-  const glow = (k) => new THREE.Color(C.green).multiplyScalar(k);
+  const LITE = matchMedia("(max-width: 760px)").matches || (navigator.hardwareConcurrency || 8) <= 4;
 
   /* ---------------- renderer / scene ---------------- */
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setClearColor(C.void, 1);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  renderer.setClearColor(0x080b09, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
   // 톤매핑 후 CSS 배경(#080B09)과 맞도록 보정한 배경색
-  scene.background = new THREE.Color(C.void).multiplyScalar(3.8);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.5;
+  scene.background = new THREE.Color(0x080b09).multiplyScalar(3.8);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
 
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-
-  scene.add(new THREE.AmbientLight(0xffffff, 0.08));
-  const key = new THREE.DirectionalLight(0xffffff, 1.6);
-  key.position.set(4, 5, 6);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0x7dffc0, 1.1);
-  rim.position.set(-5, -2, -4);
-  scene.add(rim);
-  const coreLight = new THREE.PointLight(C.green, 10, 6, 2);
-  scene.add(coreLight);
-
-  /* ---------------- materials ---------------- */
-  const M = {
-    titanium: new THREE.MeshStandardMaterial({ color: C.silver, metalness: 1, roughness: 0.26 }),
-    chrome: new THREE.MeshStandardMaterial({ color: 0xd4dbd6, metalness: 1, roughness: 0.1 }),
-    blackTi: new THREE.MeshStandardMaterial({ color: C.blackTi, metalness: 0.9, roughness: 0.32 }),
-    darkMetal: new THREE.MeshStandardMaterial({ color: C.dark, metalness: 1, roughness: 0.36 }),
-    brushed: new THREE.MeshStandardMaterial({ color: C.silver, metalness: 1, roughness: 0.42 }),
-    neon: new THREE.MeshBasicMaterial({ color: glow(2.4), toneMapped: false }),
-    neonDim: new THREE.MeshBasicMaterial({ color: glow(1.1), toneMapped: false }),
-  };
-
-  /* ---------------- rig ---------------- */
-  const root = new THREE.Group(); // scroll / layout
-  const engine = new THREE.Group(); // tilt
-  root.add(engine);
+  const root = new THREE.Group(); // 스크롤
+  const tiltG = new THREE.Group(); // 마우스 기울기
+  const disc = new THREE.Group(); // 은하 원반 (비스듬히 눕혀 둠)
+  disc.rotation.set(1.02, 0, -0.34);
+  tiltG.add(disc);
+  root.add(tiltG);
   scene.add(root);
 
-  const layer = {}; // animated parts
+  const rand = Math.random;
+  const gauss = () => {
+    let u = 0, v = 0;
+    while (u === 0) u = rand();
+    while (v === 0) v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+  const add = (THREE.AdditiveBlending);
 
-  /* ===== 01. OUTER FRAME — 티타늄 짐벌 링 + 베젤 ===== */
-  const gimbal = new THREE.Group();
-  engine.add(gimbal);
-
-  const frameA = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.022, 16, 320), M.titanium);
-  const frameB = new THREE.Mesh(new THREE.TorusGeometry(2.74, 0.013, 12, 320), M.titanium);
-  frameB.rotation.x = Math.PI / 2;
-  gimbal.add(frameA, frameB);
-
-  // 프레임 위의 노드
-  const nodeGeo = new THREE.SphereGeometry(0.055, 24, 16);
-  [0, Math.PI].forEach((a) => {
-    const n = new THREE.Mesh(nodeGeo, M.chrome);
-    n.position.set(Math.cos(a) * 2.62, Math.sin(a) * 2.62, 0);
-    frameA.add(n);
+  /* ===== 03. NEBULA — 화면 뒤에 깔리는 녹색 성운 ===== */
+  const nebulaMat = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    blending: add,
+    transparent: true,
+    uniforms: { uTime: { value: 0 }, uGlow: { value: 1 }, uAspect: { value: 1 }, uOff: { value: new THREE.Vector2() } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uGlow, uAspect;
+      uniform vec2 uOff;
+      varying vec2 vUv;
+      float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+        for (int i = 0; i < 5; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
+        return v;
+      }
+      void main() {
+        vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) * 2.0 + uOff;
+        float t = uTime * 0.012;
+        vec2 q = vec2(fbm(p * 1.1 + t), fbm(p * 1.1 - t + 3.7));
+        float n = fbm(p * 1.5 + q * 1.9 + vec2(t * 0.7, -t));
+        float wisp = smoothstep(0.5, 0.98, n);
+        float rad = length(p * vec2(0.62, 1.0));
+        float fall = exp(-rad * rad * 0.85);
+        vec3 deep = vec3(0.0, 0.045, 0.032);
+        vec3 green = vec3(0.0, 0.30, 0.16);
+        vec3 teal = vec3(0.0, 0.17, 0.2);
+        vec3 col = deep * n + mix(green, teal, smoothstep(0.3, 0.7, q.x)) * wisp;
+        float dust = smoothstep(0.55, 0.82, fbm(p * 2.3 - q * 1.4 + 7.1));
+        col *= (1.0 - dust * 0.65) * fall * uGlow;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
   });
-  const nodeG = new THREE.Mesh(new THREE.SphereGeometry(0.028, 16, 12), M.neon);
-  nodeG.position.set(0, 2.62, 0);
-  frameA.add(nodeG);
-  const nodeG2 = nodeG.clone();
-  nodeG2.position.set(0, -2.74, 0);
-  frameB.add(nodeG2);
+  const nebula = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), nebulaMat);
+  nebula.frustumCulled = false;
+  nebula.renderOrder = -10;
+  scene.add(nebula);
 
-  // 베젤: 시계처럼 촘촘한 눈금
-  const bezel = new THREE.Group();
-  engine.add(bezel);
-  bezel.add(new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.012, 10, 300), M.chrome));
-  bezel.add(new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.006, 8, 300), M.brushed));
-  {
-    const TICKS = 180;
-    const tickGeo = new THREE.BoxGeometry(0.009, 1, 0.02);
-    const ticks = new THREE.InstancedMesh(tickGeo, M.brushed, TICKS);
-    const gTicks = new THREE.InstancedMesh(tickGeo, M.neon, 12);
-    const d = new THREE.Object3D();
-    let gi = 0;
-    for (let i = 0; i < TICKS; i++) {
-      const a = (i / TICKS) * Math.PI * 2;
-      const major = i % 15 === 0;
-      const len = major ? 0.12 : i % 5 === 0 ? 0.075 : 0.045;
-      const r = 2.33 + len / 2;
-      d.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
-      d.rotation.set(0, 0, a - Math.PI / 2);
-      d.scale.set(major ? 1.6 : 1, len, 1);
-      d.updateMatrix();
-      if (major) gTicks.setMatrixAt(gi++, d.matrix);
-      else ticks.setMatrixAt(i, d.matrix);
-    }
-    bezel.add(ticks, gTicks);
+  /* ===== 04. STARS — 아주 먼 별 (화면 전체) ===== */
+  const NS = LITE ? 2000 : 4200;
+  const sPos = new Float32Array(NS * 3), sSize = new Float32Array(NS), sRand = new Float32Array(NS), sCol = new Float32Array(NS * 3);
+  for (let i = 0; i < NS; i++) {
+    const r = 40 + rand() * 30, th = rand() * Math.PI * 2, ph = Math.acos(2 * rand() - 1);
+    sPos.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th) - 20], i * 3);
+    sSize[i] = 0.8 + Math.pow(rand(), 3) * 2.2;
+    sRand[i] = rand();
+    const g = rand();
+    const c = g < 0.55 ? [0.75, 0.85, 0.8] : g < 0.85 ? [0.45, 1.0, 0.7] : [0.6, 0.9, 1.0];
+    const k = 0.4 + rand() * 0.75;
+    sCol.set([c[0] * k, c[1] * k, c[2] * k], i * 3);
   }
-  layer.gimbal = gimbal;
-  layer.frameA = frameA;
-  layer.frameB = frameB;
-  layer.bezel = bezel;
-
-  /* ===== 02. MECHANICAL RING — 서로 반대로 도는 기어 ===== */
-  function gearGeometry(rOuter, rRoot, teeth, rHole, depth) {
-    const s = new THREE.Shape();
-    const step = (Math.PI * 2) / teeth;
-    for (let i = 0; i < teeth; i++) {
-      const a = i * step;
-      const pts = [
-        [rRoot, a],
-        [rOuter, a + step * 0.18],
-        [rOuter, a + step * 0.48],
-        [rRoot, a + step * 0.66],
-      ];
-      pts.forEach(([r, t], k) => {
-        const x = Math.cos(t) * r;
-        const y = Math.sin(t) * r;
-        if (i === 0 && k === 0) s.moveTo(x, y);
-        else s.lineTo(x, y);
-      });
-    }
-    s.closePath();
-    const hole = new THREE.Path();
-    hole.absarc(0, 0, rHole, 0, Math.PI * 2, true);
-    s.holes.push(hole);
-    const g = new THREE.ExtrudeGeometry(s, {
-      depth,
-      bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.01,
-      bevelSegments: 2,
-      curveSegments: 96,
-    });
-    g.translate(0, 0, -depth / 2);
-    return g;
-  }
-
-  const gear1 = new THREE.Group();
-  gear1.add(new THREE.Mesh(gearGeometry(2.08, 1.99, 84, 1.72, 0.12), M.darkMetal));
-  gear1.add(new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.007, 8, 256), M.neon));
-  {
-    const boltGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.05, 16);
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const b = new THREE.Mesh(boltGeo, M.chrome);
-      b.rotation.x = Math.PI / 2;
-      b.position.set(Math.cos(a) * 1.86, Math.sin(a) * 1.86, 0.08);
-      gear1.add(b);
-    }
-  }
-  engine.add(gear1);
-
-  const gear2 = new THREE.Group();
-  gear2.add(new THREE.Mesh(gearGeometry(1.56, 1.49, 44, 1.32, 0.1), M.brushed));
-  {
-    // 스포크
-    const spokeGeo = new THREE.BoxGeometry(0.74, 0.03, 0.045);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const sp = new THREE.Mesh(spokeGeo, M.blackTi);
-      sp.position.set(Math.cos(a) * 0.98, Math.sin(a) * 0.98, -0.1);
-      sp.rotation.z = a;
-      gear2.add(sp);
-    }
-    // 창(슬롯) 느낌의 짧은 바
-    const slotGeo = new THREE.BoxGeometry(0.11, 0.02, 0.03);
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      const sl = new THREE.Mesh(slotGeo, i % 6 === 0 ? M.neonDim : M.chrome);
-      sl.position.set(Math.cos(a) * 1.41, Math.sin(a) * 1.41, 0.07);
-      sl.rotation.z = a;
-      gear2.add(sl);
-    }
-  }
-  engine.add(gear2);
-  layer.gear1 = gear1;
-  layer.gear2 = gear2;
-
-  /* ===== 03. RESONANCE CHAMBER — 동심원 진동판 ===== */
-  const res = new THREE.Group();
-  engine.add(res);
-
-  const membraneMat = new THREE.ShaderMaterial({
+  const sGeo = new THREE.BufferGeometry();
+  sGeo.setAttribute("position", new THREE.BufferAttribute(sPos, 3));
+  sGeo.setAttribute("aSize", new THREE.BufferAttribute(sSize, 1));
+  sGeo.setAttribute("aRand", new THREE.BufferAttribute(sRand, 1));
+  sGeo.setAttribute("aColor", new THREE.BufferAttribute(sCol, 3));
+  const starMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uAmp: { value: 0.025 }, uGlow: { value: 0.3 } },
+    blending: add,
+    uniforms: { uTime: { value: 0 }, uPR: { value: 1 }, uHigh: { value: 0 } },
     vertexShader: /* glsl */ `
-      uniform float uTime, uAmp;
-      varying float vR;
+      uniform float uTime, uPR, uHigh;
+      attribute float aSize, aRand;
+      attribute vec3 aColor;
+      varying vec3 vC; varying float vA;
       void main() {
-        vec3 p = position;
-        float r = length(p.xy);
-        vR = r;
-        float env = smoothstep(1.4, 0.95, r) * smoothstep(0.55, 0.72, r);
-        p.z += sin(r * 18.0 - uTime * 3.2) * uAmp * env;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uTime, uGlow;
-      varying float vR;
-      void main() {
-        float band = fract(vR * 14.0 - uTime * 0.55);
-        float line = smoothstep(0.0, 0.05, band) * smoothstep(0.14, 0.05, band);
-        float edge = smoothstep(0.55, 0.7, vR) * smoothstep(1.4, 1.22, vR);
-        vec3 base = vec3(0.035, 0.05, 0.042);
-        vec3 g = vec3(0.0, 1.0, 0.5);
-        vec3 col = base + g * line * (0.25 + uGlow) * 1.8;
-        gl_FragColor = vec4(col, (0.6 + line * 0.4) * edge);
-      }`,
-  });
-  const membrane = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.4, 220, 36), membraneMat);
-  res.add(membrane);
-
-  const resRings = [];
-  for (let i = 0; i < 7; i++) {
-    const r = 0.68 + i * 0.1;
-    const mat = i === 3 ? M.neonDim : i % 2 ? M.chrome : M.brushed;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, i === 3 ? 0.005 : 0.008, 8, 220), mat);
-    res.add(ring);
-    resRings.push(ring);
-  }
-  layer.res = res;
-
-  /* ===== 04. ENERGY CORE — 유리 안에서 맥동하는 녹색 에너지 ===== */
-  const core = new THREE.Group();
-  engine.add(core);
-
-  const coreMat = new THREE.ShaderMaterial({
-    toneMapped: false,
-    uniforms: { uTime: { value: 0 }, uIntensity: { value: 1 } },
-    vertexShader: /* glsl */ `
-      varying vec3 vN; varying vec3 vV; varying vec3 vO;
-      void main() {
-        vO = position;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vN = normalize(normalMatrix * normal);
-        vV = normalize(-mv.xyz);
         gl_Position = projectionMatrix * mv;
+        gl_PointSize = aSize * uPR * (1.0 + uHigh * 0.6);
+        float tw = 0.55 + 0.45 * sin(uTime * (0.6 + aRand * 2.4) + aRand * 60.0);
+        vA = mix(1.0, tw, step(0.45, aRand));
+        vC = aColor;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uIntensity;
-      varying vec3 vN; varying vec3 vV; varying vec3 vO;
+      varying vec3 vC; varying float vA;
       void main() {
-        float fres = pow(1.0 - max(dot(vN, vV), 0.0), 2.2);
-        vec3 o = vO * 1.0;
-        float n = sin(o.x * 9.0 + uTime * 2.1) * sin(o.y * 11.0 - uTime * 1.7) * sin(o.z * 8.0 + uTime * 1.3);
-        float n2 = sin(o.x * 23.0 - uTime * 3.0 + o.y * 17.0) * 0.5 + 0.5;
-        float pulse = 0.5 + 0.5 * sin(uTime * 2.4);
-        vec3 deep = vec3(0.0, 0.18, 0.09);
-        vec3 hot = vec3(0.45, 1.0, 0.68);
-        vec3 col = mix(deep, hot, clamp(fres * 0.7 + (n * 0.5 + 0.5) * 0.45 + n2 * 0.15, 0.0, 1.0));
-        col *= (1.1 + pulse * 0.7) * uIntensity;
-        gl_FragColor = vec4(col * 1.6, 1.0);
+        vec2 q = gl_PointCoord - 0.5;
+        float a = exp(-dot(q, q) * 22.0);
+        gl_FragColor = vec4(vC * a * vA, 1.0);
       }`,
   });
-  const coreSphere = new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 6), coreMat);
-  const heart = new THREE.Mesh(
-    new THREE.SphereGeometry(0.12, 24, 16),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.2, 1.9), toneMapped: false })
-  );
-  const glass = new THREE.Mesh(
-    new THREE.SphereGeometry(0.5, 64, 48),
-    new THREE.MeshPhysicalMaterial({
-      color: C.glass,
-      metalness: 0,
-      roughness: 0.06,
-      transmission: 1,
-      thickness: 0.6,
-      ior: 1.45,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      transparent: true,
-      opacity: 1,
-    })
-  );
-  const cage = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.62, 1)),
-    new THREE.LineBasicMaterial({ color: 0xc8d1cb, transparent: true, opacity: 0.4 })
-  );
-  const cage2 = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.OctahedronGeometry(0.78, 0)),
-    new THREE.LineBasicMaterial({ color: glow(1.4), transparent: true, opacity: 0.45, toneMapped: false })
-  );
-  core.add(coreSphere, heart, glass, cage, cage2);
-  layer.core = core;
-  layer.cage = cage;
-  layer.cage2 = cage2;
+  const farStars = new THREE.Points(sGeo, starMat);
+  farStars.frustumCulled = false;
+  scene.add(farStars);
 
-  // 클릭 시 퍼지는 충격파 링
-  const waves = [0, 1].map(() => {
-    const w = new THREE.Mesh(
-      new THREE.TorusGeometry(1, 0.012, 8, 200),
-      new THREE.MeshBasicMaterial({
-        color: glow(2.2),
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        toneMapped: false,
-      })
-    );
-    w.visible = false;
-    engine.add(w);
-    return w;
-  });
+  /* ===== 02. GALAXY — 나선팔 입자 + 가스 ===== */
+  const R = 3.3, ARMS = 2, R0 = 0.3;
+  const armAngle = (r) => Math.log(Math.max(r, R0) / R0) * 2.35;
+  const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const COL = {
+    hot: [0.95, 1.0, 0.95],
+    mint: [0.55, 1.0, 0.75],
+    green: [0.1, 1.0, 0.5],
+    teal: [0.0, 0.8, 0.62],
+    deep: [0.0, 0.42, 0.26],
+  };
+  const galaxyColor = (r) => {
+    const t = Math.min(1, r / R);
+    return t < 0.18 ? mix3(COL.hot, COL.mint, t / 0.18) : t < 0.45 ? mix3(COL.mint, COL.green, (t - 0.18) / 0.27)
+      : t < 0.75 ? mix3(COL.green, COL.teal, (t - 0.45) / 0.3) : mix3(COL.teal, COL.deep, (t - 0.75) / 0.25);
+  };
 
-  /* ===== 05. PARTICLES — 빛 입자 + 금속 파편 ===== */
-  const N = 2400;
-  const pPos = new Float32Array(N * 3);
-  const pSize = new Float32Array(N);
-  const pRand = new Float32Array(N);
-  const pGreen = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    const disc = Math.random() < 0.65;
-    const r = 2.9 + Math.pow(Math.random(), 1.6) * (disc ? 4.2 : 6.5);
-    const th = Math.random() * Math.PI * 2;
-    const ph = Math.acos(2 * Math.random() - 1);
-    let x = r * Math.sin(ph) * Math.cos(th);
-    let y = r * Math.cos(ph);
-    let z = r * Math.sin(ph) * Math.sin(th);
-    if (disc) y *= 0.22;
-    pPos.set([x, y, z], i * 3);
-    pSize[i] = 0.6 + Math.random() * 1.8;
-    pRand[i] = Math.random();
-    pGreen[i] = Math.random() < 0.2 ? 1 : 0;
+  function makeGalaxy(n, kind) {
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), rnd = new Float32Array(n * 4), bul = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let x, y, z, c, s, b = 0, bright = 1;
+      const u = rand();
+      if (kind === "gas" && u < 0.3) {
+        // 원반 전체에 아주 옅게 깔리는 빛
+        const r = R0 + Math.pow(rand(), 0.8) * (R * 0.95 - R0);
+        const th = rand() * Math.PI * 2;
+        x = Math.cos(th) * r; z = Math.sin(th) * r; y = gauss() * 0.06;
+        c = mix3(galaxyColor(r), COL.deep, 0.35);
+        s = 30 + rand() * 30;
+        bright = 0.006 + rand() * 0.008;
+      } else if (kind === "stars" && u < 0.09) {
+        // bulge: 중심의 둥근 별무리
+        b = 1;
+        x = gauss() * 0.3; y = gauss() * 0.16; z = gauss() * 0.3;
+        const r = Math.hypot(x, z);
+        c = galaxyColor(r * 0.6);
+        s = 0.6 + rand() * 0.9;
+        bright = 0.3 + rand() * 0.4;
+      } else if (kind === "stars" && u < 0.21) {
+        // 팔 사이에 흩어진 희미한 별
+        const r = R0 + Math.pow(rand(), 0.7) * (R - R0);
+        const th = rand() * Math.PI * 2;
+        x = Math.cos(th) * r; z = Math.sin(th) * r; y = gauss() * 0.05;
+        c = galaxyColor(r);
+        s = 0.5 + rand() * 0.7;
+        bright = 0.18 + rand() * 0.3;
+      } else {
+        // 나선팔
+        const t = Math.pow(rand(), kind === "gas" ? 0.9 : 0.75);
+        let r = R0 + t * (R - R0);
+        const arm = Math.floor(rand() * ARMS);
+        const spread = (kind === "gas" ? 0.22 : 0.15) + (kind === "gas" ? 0.16 : 0.13) * t;
+        const th = (arm / ARMS) * Math.PI * 2 + armAngle(r) + gauss() * spread;
+        r += gauss() * 0.07 * (0.5 + t);
+        x = Math.cos(th) * r; z = Math.sin(th) * r; y = gauss() * 0.07 * (1.2 - t);
+        c = galaxyColor(Math.abs(r));
+        if (kind === "stars") {
+          const v = rand();
+          const hot = v < 0.06, cyan = v >= 0.06 && v < 0.1, gold = v >= 0.1 && v < 0.115;
+          s = hot ? 1.5 + rand() * 1.3 : cyan || gold ? 1.1 + rand() * 0.9 : 0.5 + rand() * 0.9;
+          bright = hot ? 1.5 + rand() * 0.9 : cyan || gold ? 1.0 + rand() * 0.6 : 0.4 + rand() * 0.6;
+          if (hot) c = mix3(c, COL.hot, 0.6);
+          if (cyan) c = [0.35, 0.95, 1.0];
+          if (gold) c = [1.0, 0.92, 0.6];
+        } else {
+          s = 20 + rand() * 26;
+          bright = 0.012 + rand() * 0.018;
+          c = mix3(c, rand() < 0.5 ? COL.teal : COL.deep, 0.4);
+        }
+      }
+      pos.set([x, y, z], i * 3);
+      col.set([c[0] * bright, c[1] * bright, c[2] * bright], i * 3);
+      size[i] = s;
+      rnd.set([rand(), rand(), rand(), rand()], i * 4);
+      bul[i] = b;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
+    geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+    geo.setAttribute("aRand", new THREE.BufferAttribute(rnd, 4));
+    geo.setAttribute("aBulge", new THREE.BufferAttribute(bul, 1));
+    return geo;
   }
-  const pGeo = new THREE.BufferGeometry();
-  pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-  pGeo.setAttribute("aSize", new THREE.BufferAttribute(pSize, 1));
-  pGeo.setAttribute("aRand", new THREE.BufferAttribute(pRand, 1));
-  pGeo.setAttribute("aGreen", new THREE.BufferAttribute(pGreen, 1));
-  const pMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uBurst: { value: 0 },
-      uHigh: { value: 0 },
-      uPR: { value: 1 },
-    },
+
+  const galaxyVS = /* glsl */ `
+    uniform float uTime, uRot, uCoreRot, uBurst, uHigh, uPR, uScale, uMaxPx;
+    attribute vec3 aColor;
+    attribute float aSize, aBulge;
+    attribute vec4 aRand;
+    varying vec3 vC; varying float vA;
+    void main() {
+      vec3 p = position;
+      float lt = uTime * (0.15 + aRand.y * 0.35) + aRand.x * 6.2831;
+      p.xz += vec2(cos(lt), sin(lt)) * 0.03 * aRand.w;
+      float r = length(p.xz);
+      float ang = mix(uRot, uCoreRot, aBulge) + uBurst * (0.35 + 0.5 * aRand.w) / (0.5 + r);
+      float c = cos(ang), s = sin(ang);
+      p.xz = mat2(c, -s, s, c) * p.xz;
+      p.xz *= 1.0 + uBurst * (0.3 + aRand.z * 0.85);
+      p.y += uBurst * ((aRand.z - 0.5) * 1.1 + p.y * 2.0);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = clamp(aSize * uPR * uScale / -mv.z * (1.0 + uHigh * 0.7), 1.2 * uPR, uMaxPx * uPR);
+      float tw = 0.7 + 0.3 * sin(uTime * (1.0 + aRand.y * 3.0) + aRand.x * 40.0);
+      vA = mix(1.0, tw, step(0.4, aRand.y)) * (1.0 - 0.3 * clamp(uBurst, 0.0, 1.0));
+      vC = aColor;
+    }`;
+  const galaxyUniforms = () => ({
+    uTime: { value: 0 }, uRot: { value: 0 }, uCoreRot: { value: 0 }, uBurst: { value: 0 },
+    uHigh: { value: 0 }, uPR: { value: 1 }, uScale: { value: 30 }, uMaxPx: { value: 40 },
+  });
+  const starPartMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: add,
+    uniforms: galaxyUniforms(),
+    vertexShader: galaxyVS,
+    fragmentShader: /* glsl */ `
+      varying vec3 vC; varying float vA;
+      void main() {
+        vec2 q = gl_PointCoord - 0.5;
+        float d2 = dot(q, q) * 4.0;
+        float a = (exp(-d2 * 14.0) + 0.1 * exp(-d2 * 3.0)) * smoothstep(1.0, 0.75, d2);
+        gl_FragColor = vec4(vC * a * vA, 1.0);
+      }`,
+  });
+  const gasMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: add,
+    uniforms: galaxyUniforms(),
+    vertexShader: galaxyVS,
+    fragmentShader: /* glsl */ `
+      varying vec3 vC; varying float vA;
+      void main() {
+        vec2 q = gl_PointCoord - 0.5;
+        float d2 = dot(q, q) * 4.0;
+        float a = exp(-d2 * 3.2) * smoothstep(1.0, 0.55, d2);
+        gl_FragColor = vec4(vC * a, 1.0);
+      }`,
+  });
+  gasMat.uniforms.uMaxPx.value = 140;
+  const galaxyStars = new THREE.Points(makeGalaxy(LITE ? 12000 : 26000, "stars"), starPartMat);
+  const galaxyGas = new THREE.Points(makeGalaxy(LITE ? 1100 : 2300, "gas"), gasMat);
+  galaxyGas.frustumCulled = galaxyStars.frustumCulled = false;
+  disc.add(galaxyGas, galaxyStars);
+
+  /* ===== 반짝이는 별 (십자 빛) ===== */
+  const NF = LITE ? 12 : 22;
+  const fPos = new Float32Array(NF * 3), fSize = new Float32Array(NF), fRand = new Float32Array(NF), fCol = new Float32Array(NF * 3);
+  for (let i = 0; i < NF; i++) {
+    const inDisc = i < NF * 0.6;
+    let x, y, z;
+    if (inDisc) {
+      const r = R0 + 0.3 + rand() * (R - R0 - 0.4);
+      const th = Math.floor(rand() * ARMS) / ARMS * Math.PI * 2 + armAngle(r) + gauss() * 0.15;
+      x = Math.cos(th) * r; y = gauss() * 0.05; z = Math.sin(th) * r;
+    } else {
+      const a = rand() * Math.PI * 2, r = 3.6 + rand() * 3.2;
+      x = Math.cos(a) * r; y = (rand() - 0.5) * 3.5; z = Math.sin(a) * r * 0.5;
+    }
+    fPos.set([x, y, z], i * 3);
+    fSize[i] = 18 + rand() * 26;
+    fRand[i] = rand();
+    const c = rand() < 0.6 ? [0.75, 1.0, 0.85] : [0.4, 1.0, 0.7];
+    fCol.set(c, i * 3);
+  }
+  const fGeo = new THREE.BufferGeometry();
+  fGeo.setAttribute("position", new THREE.BufferAttribute(fPos, 3));
+  fGeo.setAttribute("aSize", new THREE.BufferAttribute(fSize, 1));
+  fGeo.setAttribute("aRand", new THREE.BufferAttribute(fRand, 1));
+  fGeo.setAttribute("aColor", new THREE.BufferAttribute(fCol, 3));
+  const flareMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: add,
+    uniforms: { uTime: { value: 0 }, uPR: { value: 1 }, uRot: { value: 0 }, uBurst: { value: 0 }, uHigh: { value: 0 } },
     vertexShader: /* glsl */ `
-      uniform float uTime, uBurst, uHigh, uPR;
-      attribute float aSize, aRand, aGreen;
-      varying float vGreen, vA;
+      uniform float uTime, uPR, uRot, uBurst, uHigh;
+      attribute float aSize, aRand;
+      attribute vec3 aColor;
+      varying vec3 vC; varying float vA, vS;
       void main() {
         vec3 p = position;
-        float a = uTime * (0.03 + aRand * 0.05);
-        float c = cos(a), s = sin(a);
+        float c = cos(uRot), s = sin(uRot);
         p.xz = mat2(c, -s, s, c) * p.xz;
-        p.y += sin(uTime * 0.5 + aRand * 6.2831) * 0.08;
-        p *= 1.0 + uBurst * (0.25 + aRand * 0.55);
+        p *= 1.0 + uBurst * (0.4 + aRand * 0.6);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(aSize * uPR * (1.0 + uHigh * 1.5 + uBurst * 1.2) * (9.0 / -mv.z), 4.5 * uPR);
-        vGreen = aGreen;
-        vA = (0.3 + 0.7 * fract(aRand * 7.31)) * (0.55 + 0.45 * sin(uTime * 2.0 + aRand * 40.0));
+        float tw = 0.5 + 0.5 * sin(uTime * (0.5 + aRand * 1.3) + aRand * 30.0);
+        gl_PointSize = aSize * uPR * (0.55 + 0.45 * tw) * (1.0 + uHigh * 0.8);
+        vA = 0.6 + 0.4 * tw;
+        vS = tw;
+        vC = aColor;
       }`,
     fragmentShader: /* glsl */ `
-      varying float vGreen, vA;
+      varying vec3 vC; varying float vA, vS;
       void main() {
-        float d = length(gl_PointCoord - 0.5);
-        float a = smoothstep(0.5, 0.0, d);
-        vec3 col = mix(vec3(0.32, 0.36, 0.34), vec3(0.0, 1.0, 0.5) * 1.8, vGreen);
-        gl_FragColor = vec4(col * a * vA, a * vA);
+        vec2 q = (gl_PointCoord - 0.5) * 2.0;
+        float r2 = dot(q, q);
+        float core = exp(-r2 * 55.0) * 1.6;
+        float halo = exp(-r2 * 7.0) * 0.22;
+        float sx = exp(-abs(q.y) * 70.0) * exp(-abs(q.x) * 3.4);
+        float sy = exp(-abs(q.x) * 70.0) * exp(-abs(q.y) * 3.4);
+        float a = (core + halo + (sx + sy) * (0.35 + 0.45 * vS)) * smoothstep(1.0, 0.8, max(abs(q.x), abs(q.y)));
+        gl_FragColor = vec4(vC * a * vA, 1.0);
       }`,
   });
-  const points = new THREE.Points(pGeo, pMat);
-  scene.add(points);
+  const flares = new THREE.Points(fGeo, flareMat);
+  flares.frustumCulled = false;
+  disc.add(flares);
 
-  // 금속 파편 벨트
-  const SH = 110;
-  const shardMat = new THREE.MeshStandardMaterial({ color: 0x9aa59e, metalness: 1, roughness: 0.32, envMapIntensity: 0.55 });
-  const shards = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.05), shardMat, SH);
-  const shardData = Array.from({ length: SH }, () => ({
-    r: 2.95 + Math.random() * 1.1,
-    a: Math.random() * Math.PI * 2,
-    y: (Math.random() - 0.5) * 0.35,
-    sp: 0.08 + Math.random() * 0.12,
-    rot: new THREE.Euler(Math.random() * 6, Math.random() * 6, 0),
-    spin: 0.5 + Math.random() * 2,
-    s: 0.5 + Math.random() * 1.3,
-    k: 0.3 + Math.random() * 0.9,
-  }));
-  const belt = new THREE.Group();
-  belt.rotation.x = 0.32;
-  belt.add(shards);
-  engine.add(belt);
-  const dummy = new THREE.Object3D();
+  /* ===== 01. CORE — 녹색 별빛 코어 (항상 카메라를 향하는 빛) ===== */
+  const coreMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, blending: add,
+    uniforms: { uTime: { value: 0 }, uI: { value: 1 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uI;
+      varying vec2 vUv;
+      void main() {
+        vec2 q = (vUv - 0.5) * 2.0;
+        float r = length(q), a = atan(q.y, q.x);
+        float hot = exp(-r * r * 220.0) * 1.7;
+        float glow = exp(-r * r * 22.0) * 0.42;
+        float halo = exp(-r * 4.0) * 0.14;
+        float swirl = 0.82 + 0.18 * sin(a * 3.0 + r * 9.0 - uTime * 0.6);
+        vec3 col = vec3(0.85, 1.0, 0.92) * hot + vec3(0.12, 1.0, 0.55) * glow * swirl + vec3(0.0, 0.6, 0.36) * halo;
+        col *= uI * smoothstep(1.0, 0.55, r);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const core = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), coreMat);
+  core.renderOrder = 5;
+  root.add(core);
+
+  // 클릭 시 은하 면을 따라 퍼지는 빛의 고리
+  const waveMat = () => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide,
+    uniforms: { uR: { value: 0 }, uA: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uR, uA;
+      varying vec2 vUv;
+      void main() {
+        float r = length(vUv - 0.5) * 2.0;
+        float w = 0.025 + uR * 0.05;
+        float ring = exp(-pow((r - uR) / w, 2.0));
+        float fill = smoothstep(uR, 0.0, r) * 0.08;
+        gl_FragColor = vec4(vec3(0.2, 1.0, 0.6) * (ring + fill) * uA, 1.0);
+      }`,
+  });
+  const waves = [0, 1].map(() => {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), waveMat());
+    w.rotation.x = -Math.PI / 2;
+    w.visible = false;
+    disc.add(w);
+    return w;
+  });
 
   /* ---------------- post ---------------- */
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.75, 0.38, 0.9);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.5, 0.72);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
   /* ---------------- sizing ---------------- */
   let W = 1, H = 1, PR = 1;
+  const pointMats = [starPartMat, gasMat];
   function resize() {
     W = stage.clientWidth;
     H = stage.clientHeight;
@@ -450,13 +436,17 @@ function init() {
     composer.setSize(W, H);
     const aspect = W / H;
     camera.aspect = aspect;
-    const fit = (aspect < 0.8 ? 3.4 : 4.4) / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, aspect * 0.95));
+    const fit = (aspect < 0.8 ? 3.3 : 4.15) / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, aspect * 0.95));
     camera.position.set(0, 0, fit);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
-    // 엔진은 화면 정중앙
     root.position.set(0, 0, root.position.z);
-    pMat.uniforms.uPR.value = PR;
+    // 입자 크기는 은하가 화면에 그려지는 크기에 맞춘다 (휴대폰에서 뭉개지지 않게)
+    const scale = 0.0245 * H / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / 2;
+    pointMats.forEach((m) => { m.uniforms.uPR.value = PR; m.uniforms.uScale.value = scale; });
+    starMat.uniforms.uPR.value = PR;
+    flareMat.uniforms.uPR.value = PR;
+    nebulaMat.uniforms.uAspect.value = aspect;
   }
   new ResizeObserver(resize).observe(stage);
   resize();
@@ -519,21 +509,9 @@ function init() {
   const t0 = performance.now();
   const clock = () => (performance.now() - t0) / 1000;
 
-  // 레이어마다 다른 관성: 마우스·클릭에 서로 다른 속도로 반응
-  const spin = {
-    frameA: { base: 0.24, k: 1.2, m: 1, ang: 0.4 },
-    frameB: { base: -0.17, k: 0.8, m: 1, ang: 0.9 },
-    bezel: { base: 0.035, k: 2.5, m: 1, ang: 0 },
-    gear1: { base: -0.11, k: 3.5, m: 1, ang: 0 },
-    gear2: { base: 0.2, k: 5, m: 1, ang: 0 },
-    res: { base: 0.05, k: 4, m: 1, ang: 0 },
-    cage: { base: 0.32, k: 6, m: 1, ang: 0 },
-    cage2: { base: -0.22, k: 6, m: 1, ang: 0 },
-  };
-
   let last = clock();
   const tilt = { x: 0, y: 0 };
-  let coreI = 1;
+  let spinM = 1, rot = 0, coreRot = 0, coreI = 0;
 
   function frame() {
     requestAnimationFrame(frame);
@@ -543,14 +521,12 @@ function init() {
     if (!visible || document.hidden) return;
 
     const T = REDUCED ? now * 0.15 : now;
-
-    // 오디오 레벨 스무딩 (지금은 0, 나중에 소리가 들어오면 반응)
     for (const k in lv) lv[k] = damp(lv[k], levels[k] || 0, 12, dt);
 
-    // 인트로: 분해된 상태에서 조립
+    // 인트로: 흩어진 별들이 모여 은하가 된다
     const intro = REDUCED ? 0 : 1 - easeInOut((now - 0.15) / 2.4);
 
-    // 클릭 타임라인
+    // 클릭 타임라인 (소리와 맞춤: 0~0.32 퍼짐 · 0.85까지 유지 · 2.25까지 다시 모임)
     const ti = now - igniteAt;
     let sep = 0;
     if (ti >= 0 && ti < 3) {
@@ -561,102 +537,67 @@ function init() {
     const S = Math.max(sep, intro);
 
     // 마우스
-    pointerS.x = damp(pointerS.x, pointer.x, 4, dt);
-    pointerS.y = damp(pointerS.y, pointer.y, 4, dt);
+    pointerS.x = damp(pointerS.x, pointer.x, 3, dt);
+    pointerS.y = damp(pointerS.y, pointer.y, 3, dt);
     const cxN = root.position.x / (camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     const hover = pointerIn ? 1 - clamp01(Math.hypot(pointer.x - cxN, pointer.y * 0.8) / 0.5) : 0;
     hoverNow = hover;
 
-    tilt.x = damp(tilt.x, 0.2 - pointerS.y * 0.28 + S * 0.12, 3, dt);
-    tilt.y = damp(tilt.y, -0.42 + pointerS.x * 0.4 - S * 0.25, 3, dt);
-    engine.rotation.x = tilt.x + Math.sin(T * 0.4) * 0.03;
-    engine.rotation.y = tilt.y + Math.cos(T * 0.33) * 0.04;
+    tilt.x = damp(tilt.x, -pointerS.y * 0.22 + S * 0.1, 2.5, dt);
+    tilt.y = damp(tilt.y, pointerS.x * 0.3, 2.5, dt);
+    tiltG.rotation.x = tilt.x + Math.sin(T * 0.21) * 0.025;
+    tiltG.rotation.y = tilt.y + Math.cos(T * 0.17) * 0.03;
 
     // 스크롤
     const sp = clamp01(window.scrollY / Math.max(1, stage.offsetHeight));
     root.rotation.z = sp * 0.5;
     root.scale.setScalar(1 - sp * 0.18);
 
-    // 회전
-    const target = 1 + boost + hover * 0.9 + lv.low * 2.5;
+    // 회전: 가까이 가거나 클릭하면 빨라진다
     const tm = REDUCED ? 0.15 : 1;
-    for (const key in spin) {
-      const s = spin[key];
-      s.m = damp(s.m, target, s.k, dt);
-      s.ang += s.base * s.m * dt * tm;
+    spinM = damp(spinM, 1 + boost + hover * 0.9 + lv.low * 2.5, 2.5, dt);
+    rot += 0.045 * spinM * dt * tm;
+    coreRot += 0.11 * spinM * dt * tm;
+
+    const burst = Math.max(sep * 0.9, intro * 1.6);
+    const high = lv.high + flash * 0.5;
+    for (const m of pointMats) {
+      const u = m.uniforms;
+      u.uTime.value = T; u.uRot.value = rot; u.uCoreRot.value = coreRot; u.uBurst.value = burst; u.uHigh.value = high;
     }
-    layer.frameA.rotation.y = spin.frameA.ang;
-    layer.frameB.rotation.y = spin.frameB.ang;
-    layer.gimbal.rotation.z = spin.frameB.ang * 0.3;
-    layer.bezel.rotation.z = spin.bezel.ang;
-    layer.gear1.rotation.z = spin.gear1.ang;
-    layer.gear2.rotation.z = spin.gear2.ang;
-    layer.res.rotation.z = spin.res.ang;
-    layer.cage.rotation.set(spin.cage.ang * 0.7, spin.cage.ang, 0);
-    layer.cage2.rotation.set(0, spin.cage2.ang, spin.cage2.ang * 0.5);
+    flareMat.uniforms.uTime.value = T;
+    flareMat.uniforms.uRot.value = rot;
+    flareMat.uniforms.uBurst.value = burst;
+    flareMat.uniforms.uHigh.value = high;
+    starMat.uniforms.uTime.value = T;
+    starMat.uniforms.uHigh.value = high;
+    farStars.rotation.y = T * 0.004 + pointerS.x * 0.04;
+    farStars.rotation.x = -pointerS.y * 0.03;
 
-    // 분해(exploded view): 레이어가 z축으로 갈라진다
-    layer.bezel.position.z = S * 1.1;
-    layer.gear1.position.z = -S * 0.9;
-    layer.gear2.position.z = S * 0.5;
-    layer.res.position.z = -S * 0.15;
-    layer.gimbal.scale.setScalar(1 + S * 0.16);
-    layer.gear1.scale.setScalar(1 + S * 0.08);
-    resRings.forEach((r, i) => {
-      r.position.z = (i - 3) * S * 0.13 + Math.sin(T * 3 - i * 0.7) * (0.012 + lv.mid * 0.06);
-    });
-    layer.core.scale.setScalar(1 + S * 0.22 + Math.sin(T * 2.4) * 0.015 + lv.volume * 0.15);
-    layer.cage.scale.setScalar(1 + S * 0.7);
-    layer.cage2.scale.setScalar(1 + S * 0.5);
+    // 성운
+    nebulaMat.uniforms.uTime.value = T;
+    nebulaMat.uniforms.uGlow.value = (0.74 + hover * 0.18 + flash * 0.7 + lv.mid) * (1 - intro * 0.6);
+    nebulaMat.uniforms.uOff.value.set(pointerS.x * 0.06, pointerS.y * 0.05);
 
-    // 진동판
-    membraneMat.uniforms.uTime.value = T;
-    membraneMat.uniforms.uAmp.value = 0.02 + lv.mid * 0.12 + flash * 0.08;
-    membraneMat.uniforms.uGlow.value = 0.25 + hover * 0.3 + flash * 1.2 + lv.mid;
-
-    // 코어 밝기
-    const coreTarget = 1 + hover * 0.55 + flash * 2.4 + lv.volume * 1.6;
+    // 코어
+    const coreTarget = (1 + hover * 0.6 + flash * 2.6 + lv.volume * 1.6) * (1 - intro * 0.85);
     coreI = damp(coreI, coreTarget, 8, dt);
     coreMat.uniforms.uTime.value = T;
-    coreMat.uniforms.uIntensity.value = coreI;
-    coreLight.intensity = 4 + coreI * 3.5;
-    heart.scale.setScalar(0.85 + Math.sin(T * 2.4) * 0.12 + flash * 0.8);
+    coreMat.uniforms.uI.value = coreI * (1 + Math.sin(T * 2.4) * 0.04);
+    core.quaternion.copy(camera.quaternion);
+    core.scale.setScalar(1 + flash * 0.35 + S * 0.15);
 
-    // 충격파
+    // 빛의 고리
     waves.forEach((w, i) => {
       const tt = ti - i * 0.18;
-      if (tt < 0 || tt > 1.6) {
-        w.visible = false;
-        return;
-      }
+      if (tt < 0 || tt > 1.6) { w.visible = false; return; }
       w.visible = true;
       const p = easeOut(tt / 1.6);
-      w.scale.setScalar(0.6 + p * 4.2);
-      w.material.opacity = (1 - p) * 0.9;
+      w.material.uniforms.uR.value = 0.06 + p * 0.9;
+      w.material.uniforms.uA.value = (1 - p) * (i ? 0.7 : 1.1);
     });
 
-    // 입자
-    pMat.uniforms.uTime.value = T;
-    pMat.uniforms.uBurst.value = Math.max(sep * 0.9, intro * 1.4);
-    pMat.uniforms.uHigh.value = lv.high + flash * 0.5;
-    points.rotation.y = -tilt.y * 0.3;
-
-    // 파편
-    for (let i = 0; i < SH; i++) {
-      const d = shardData[i];
-      d.a += d.sp * dt * (1 + boost * 0.6) * tm;
-      const rr = d.r * (1 + S * d.k * 0.45);
-      dummy.position.set(Math.cos(d.a) * rr, d.y * (1 + S * 3), Math.sin(d.a) * rr);
-      dummy.rotation.set(d.rot.x + T * d.spin, d.rot.y + T * d.spin * 0.7, 0);
-      dummy.scale.setScalar(d.s);
-      dummy.updateMatrix();
-      shards.setMatrixAt(i, dummy.matrix);
-    }
-    shards.instanceMatrix.needsUpdate = true;
-
-    // 블룸
-    bloom.strength = 0.7 + flash * 1.1 + hover * 0.15 + lv.volume * 0.6;
-
+    bloom.strength = 0.6 + flash * 0.8 + hover * 0.12 + lv.volume * 0.5;
     composer.render(dt);
 
     // 상태 값 (SoundEngine.state 로 노출)

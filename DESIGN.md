@@ -50,32 +50,31 @@
 
 로고(`jun` + 소리 파동)는 파비콘에서만 사용. 파일은 `assets/favicon/`, 루트에 `favicon.ico`.
 
-## Home — SOUND ENGINE (`engine.js`)
+## Home — GREEN COSMOS (`engine.js`)
 
-*The Architecture of Sound.* 검정 공간에 떠 있는, 소리를 만들어내는 정밀한 기계적 코어.
-NVIDIA의 기술적 분위기 + Nothing의 절제 + 하이엔드 오디오 장비의 정밀함.
+녹색빛 우주. 검은 공간 한가운데 천천히 도는 녹색 나선 은하, 그 뒤로 옅은 성운과 먼 별들.
+기계 부품(기어·링·눈금)은 쓰지 않는다. 녹색은 빛으로만 쓴다.
 
 **레이어**
-1. Outer Frame — 티타늄 짐벌 링 2개 + 시계식 눈금 베젤 (천천히 회전)
-2. Mechanical Ring — 반대 방향으로 도는 기어 2개, 볼트, 스포크
-3. Resonance Chamber — 동심원 진동판(셰이더로 물결) + 공명 링
-4. Energy Core — 유리 구 안에서 맥동하는 녹색 코어 + 와이어 케이지
-5. Particles — 빛 입자 + 금속 파편 벨트
+1. Core — 은하 중심의 녹색 별빛 (항상 카메라를 향하는 빛, 천천히 맥동)
+2. Galaxy — 나선팔 2개의 별 입자(약 26,000개, 휴대폰 12,000개) + 팔을 따라 흐르는 옅은 가스, 원반 전체의 은은한 빛
+3. Nebula — 화면 뒤의 녹색·청록 성운 (셰이더 노이즈, 가장자리는 어둡게)
+4. Stars — 아주 먼 별 + 가끔 십자 빛으로 반짝이는 별
 
-**Material palette** (녹색은 코어와 일부 부품에만)
-Black Titanium `#111513` · Brushed Silver `#8D9891` · Neon Green `#00E676` · Dark Metal `#26332B` · Translucent Glass `#B8DCC4` · Void Black `#080B09`
-비율: 블랙·다크메탈 60% / 실버·크롬 25% / 유리 10% / 네온 그린 5%
+**색** (빛으로만): 중심 `#F2FFF3` → 민트 `#8CFFBF` → 그린 `#1AFF80` → 청록 `#00CC9E` → 바깥 `#006B42`, 배경 Void Black `#080B09`.
+드물게 시안·옅은 금빛 별을 섞어 반짝임을 준다.
 
 **움직임**
-- Idle: 링 저속 회전, 코어 약한 맥동, 입자 부유
-- Mouse: 마우스 방향으로 기울어짐, 레이어마다 다른 관성으로 반응, 코어 밝아짐
-- Click: 레이어 분해(exploded view) → 코어 점등·충격파 → 고속 회전 후 안정화
-- Audio reactive(준비됨): low → 링 속도, mid → 진동판, high → 입자, volume → 코어 밝기
+- Load: 흩어진 별들이 2.4초 동안 모여 은하가 된다
+- Idle: 은하가 천천히 회전(중심부는 조금 더 빠르게), 별이 반짝이고 성운이 아주 느리게 흐른다
+- Mouse: 은하가 마우스 쪽으로 기울고, 중심에 가까울수록 코어가 밝아지고 회전이 빨라진다
+- Click: 코어 점화 → 빛의 고리가 은하 면을 따라 퍼짐 → 별들이 소용돌이치며 퍼졌다가(0~0.32초) 0.85초부터 다시 모인다(~2.25초)
+- Audio reactive(준비됨): low → 회전 속도, mid → 성운 밝기, high → 별 크기, volume → 코어 밝기
 
 **소리 연결 지점**
 - `window.SoundEngine.setLevels({ low, mid, high, volume })` — 0~1 값, Web Audio AnalyserNode에서 넣으면 됨 (아직 안 씀)
 - 클릭 시 `engine:ignite` 이벤트 발생 → 작동음/임팩트 사운드 재생에 사용
-- `window.SoundEngine.hover` — 마우스가 엔진에 가까운 정도 0~1
+- `window.SoundEngine.hover` — 마우스가 은하 중심에 가까운 정도 0~1
 
 ## Home — SOUND (`sound.js`, 소리 파일 7개는 맨 위 폴더의 `01-…07-*.mp3`)
 
@@ -95,5 +94,5 @@ Black Titanium `#111513` · Brushed Silver `#8D9891` · Neon Green `#00E676` · 
 - 루프 파일은 앞뒤 0.5초를 루프의 끝/처음으로 채워 두었다 → `loopStart = 0.5`, `loopEnd = 0.5 + 길이`로 반복하면 이음새 없음.
 - 탭이 숨겨지거나 다른 페이지로 넘어갈 때 소리를 부드럽게 줄인다. 볼륨 밸런스는 `sound.js`의 `LEVEL`.
 
-**레이아웃**: 좌상단 이름 · 우상단 메뉴 · 화면 정중앙 엔진 (HUD·안내 문구 없음)
+**레이아웃**: 좌상단 이름 · 우상단 메뉴 · 화면 정중앙 은하 · 좌하단 소개 문구 · 우하단 Sound 버튼 (격자·HUD 없음)
 **기술**: Three.js 0.170 (CDN importmap) + UnrealBloom 후처리 + GLSL 셰이더. 빌드 도구 없음.
