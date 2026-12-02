@@ -22,7 +22,7 @@
     on: "06-sound-on.mp3",
     off: "07-sound-off.mp3",
   };
-  const LOOP = { ambient: 20, hover: 10, move: 8 }; // 초
+  const LOOP = { ambient: 48.968417, hover: 10, move: 8 }; // 초 (ambient: 직접 만든 우주 배경음을 다듬은 루프)
   const PAD = 0.5;
   const LEVEL = { master: 0.85, ambient: 1, hover: 1, move: 0.6 };
   const REASSEMBLE_AT = 0.85;
