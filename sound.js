@@ -1,8 +1,9 @@
 // HOME SOUND — 홈 3D 엔진에 소리를 입힌다 (Web Audio, 라이브러리 없음)
 // · 소리는 방문자가 오른쪽 아래 Sound 버튼을 눌렀을 때만 켜진다. 켜 둔 선택은 기억했다가,
 //   다음에 홈에 오면 첫 클릭/키 입력 때 이어서 재생한다 (브라우저 자동재생 규칙 때문).
-// · 01 대기음 루프 · 02 엔진 근접 루프 (SoundEngine.hover 만큼) · 03 마우스 이동 루프 (속도만큼, 마우스 쪽에서)
-//   04 클릭 점화 · 05 재조립 (클릭 0.85초 뒤, engine.js 타임라인과 같음) · 06 Sound On · 07 Sound Off
+// · 01 배경음 루프(우주) · 03 마우스 이동 루프 (움직이는 속도만큼, 마우스 쪽에서) · 04 열림(클릭)
+//   05 닫힘 (클릭 0.8초 뒤, engine.js 타임라인에 맞춤) · 06 Sound On · 07 Sound Off
+//   (예전 02 근접음은 뺐다: 배경음 + 마우스 소리만)
 // · 루프 파일은 앞뒤 0.5초가 루프의 끝/처음으로 채워져 있다. 0.5초 ~ 0.5초+길이 구간을 반복하므로
 //   어느 브라우저에서 디코딩해도 이음새가 생기지 않는다.
 (() => {
@@ -12,21 +13,20 @@
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!stage || !btn || !AC) return;
 
-  const SRC = ""; // 소리 파일 7개는 저장소 맨 위 폴더에 있다 (index.html 옆)
+  const SRC = ""; // 소리 파일은 저장소 맨 위 폴더에 있다 (index.html 옆)
   const FILES = {
     ambient: "01-ambient-loop.mp3",
-    hover: "02-hover-loop.mp3",
     move: "03-move-loop.mp3",
     click: "04-click.mp3",
     reassemble: "05-reassemble.mp3",
     on: "06-sound-on.mp3",
     off: "07-sound-off.mp3",
   };
-  const LOOP = { ambient: 48.968417, hover: 10, move: 8 }; // 초 (ambient: 직접 만든 우주 배경음을 다듬은 루프)
+  const LOOP = { ambient: 48.968417, move: 8 }; // 초 (ambient: 직접 만든 우주 배경음을 다듬은 루프)
   const PAD = 0.5;
-  const LEVEL = { master: 0.85, ambient: 1, hover: 1, move: 0.6 };
+  const LEVEL = { master: 0.85, ambient: 1, move: 0.6 };
   const REASSEMBLE_AT = 0.8; // 닫히는 소리: 은하가 다시 모이기 시작(0.85초) 직전에 시작 → 1.5초 지점의 '쿵'이 다 모이는 순간(2.25초)에 맞음
-  const VER = "4"; // 소리 파일을 바꾸면 숫자를 올린다 (브라우저가 예전 파일을 쓰지 않게)
+  const VER = "5"; // 소리 파일을 바꾸면 숫자를 올린다 (브라우저가 예전 파일을 쓰지 않게)
   const KEY = "hj-sound";
 
   const store = {
@@ -101,7 +101,7 @@
   function startLoops() {
     if (loops.ambient) return;
     const t = now() + 0.03;
-    for (const k of ["ambient", "hover", "move"]) {
+    for (const k of ["ambient", "move"]) {
       const src = ctx.createBufferSource();
       src.buffer = buffers[k];
       src.loop = true;
@@ -200,7 +200,7 @@
     voices.reassemble = play("reassemble", t + REASSEMBLE_AT);
   });
 
-  /* ---------------- mouse → movement + hover ---------------- */
+  /* ---------------- mouse → movement ---------------- */
   let mx = 0.5, my = 0.5, lastX = -1, lastY = -1, lastT = 0, speed = 0;
   addEventListener("pointermove", (e) => {
     const t = performance.now();
@@ -214,7 +214,7 @@
 
   function run() {
     cancelAnimationFrame(raf);
-    let last = performance.now(), spd = 0, sentMove = -1, sentHover = -1, panAt = 0;
+    let last = performance.now(), spd = 0, sentMove = -1, panAt = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = performance.now(), dt = Math.min(0.1, (t - last) / 1000);
@@ -224,9 +224,6 @@
       const mv = Math.pow(Math.min(1, spd / 1.2), 0.8) * LEVEL.move;
       if (Math.abs(mv - sentMove) > 0.004) { glide(loops.move.gain.gain, mv, 0.03); sentMove = mv; }
       if (t - panAt > 50) { setPan((mx * 2 - 1) * 60, -(my * 2 - 1) * 20); panAt = t; }
-      const se = window.SoundEngine;
-      const hv = se && typeof se.hover === "number" ? se.hover : 0;
-      if (Math.abs(hv - sentHover) > 0.004) { glide(loops.hover.gain.gain, hv * LEVEL.hover, 0.25); sentHover = hv; }
     };
     tick();
   }
