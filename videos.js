@@ -1,19 +1,28 @@
-// Works 탭에 표시할 유튜브 영상 목록.
-// 아래 배열에 유튜브 주소를 한 줄씩 추가하면 썸네일이 자동으로 만들어지고,
+// Works 탭에 표시할 유튜브 영상 목록 (묶음별로 나눠서 보여줌).
+// 각 묶음의 videos 에 유튜브 주소를 한 줄씩 추가하면 썸네일이 자동으로 만들어지고,
 // 썸네일을 누르면 이 사이트 안에서 영상이 팝업으로 재생됩니다. (위에서부터 순서대로 표시)
 // 지원 형식: watch?v=..., youtu.be/..., /shorts/..., /embed/...  (뒤에 &t=41s 를 붙이면 그 지점부터 재생)
 //
-// 예)
-//   "https://www.youtube.com/watch?v=XXXXXXXXXXX",
-//   "https://youtu.be/XXXXXXXXXXX",
-//
-// 배열이 비어 있으면 빈 슬롯(자리 표시)이 보입니다.
-window.VIDEOS = [
-  "https://www.youtube.com/watch?v=qvUGuGsBuiA&t=41s",
-  "https://www.youtube.com/watch?v=fcwEFkh7s1Y",
-  "https://www.youtube.com/watch?v=SNClrTHupKg",
-  "https://www.youtube.com/watch?v=SoOGr1NrDVM",
-  "https://www.youtube.com/watch?v=f3ys7c31-N4",
-  "https://www.youtube.com/watch?v=_DwPyFl8_zc&t=7s",
-  "https://www.youtube.com/watch?v=aBb8b4xjY7Q",
+// 새 묶음이 필요하면 { title: "...", sub: "...", videos: [ ... ] } 를 하나 더 추가하면 됩니다.
+// 묶음의 videos 가 비어 있으면 빈 슬롯(자리 표시)이 보입니다.
+window.VIDEO_GROUPS = [
+  {
+    title: "Trailer",
+    sub: "트레일러 사운드 디자인",
+    videos: [
+      "https://www.youtube.com/watch?v=qvUGuGsBuiA&t=41s", // 포 아너
+      "https://www.youtube.com/watch?v=fcwEFkh7s1Y", //       발로르 모르티스
+      "https://www.youtube.com/watch?v=SNClrTHupKg", //       블러드 메시지
+      "https://www.youtube.com/watch?v=SoOGr1NrDVM", //       리애니멀
+    ],
+  },
+  {
+    title: "In-game",
+    sub: "인게임 사운드 디자인",
+    videos: [
+      "https://www.youtube.com/watch?v=f3ys7c31-N4", //       팬텀 블레이드 제로
+      "https://www.youtube.com/watch?v=_DwPyFl8_zc&t=7s", //  갓 오브 워
+      "https://www.youtube.com/watch?v=aBb8b4xjY7Q", //       애니메이션 릴
+    ],
+  },
 ];

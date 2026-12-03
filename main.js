@@ -87,11 +87,29 @@
         return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
       } catch { return 0; }
     };
-    const urls = (window.VIDEOS || []).filter(Boolean);
-    if (!urls.length) {
-      list.innerHTML = Array.from({ length: 6 }, () =>
-        '<li><div class="video video--empty" aria-hidden="true"><span class="video__play"></span><span class="video__label">Video slot</span></div></li>').join("");
-    } else {
+    // 묶음(VIDEO_GROUPS: 제목 + 영상 목록)별로 그린다. 예전 형식(VIDEOS 배열 하나)도 그대로 동작.
+    const groups = Array.isArray(window.VIDEO_GROUPS) && window.VIDEO_GROUPS.length
+      ? window.VIDEO_GROUPS
+      : [{ title: "", sub: "", videos: window.VIDEOS || [] }];
+    let count = 0;
+    groups.forEach((g) => {
+      const urls = (g.videos || []).filter(Boolean);
+      const box = document.createElement("div");
+      box.className = "vgroup";
+      if (g.title) {
+        const head = document.createElement("header");
+        head.className = "sec-head reveal";
+        head.append(Object.assign(document.createElement("h2"), { className: "sec-head__title", textContent: g.title }));
+        if (g.sub) head.append(Object.assign(document.createElement("p"), { className: "sec-head__sub", textContent: g.sub }));
+        box.append(head);
+      }
+      const ul = document.createElement("ul");
+      ul.className = "videos";
+      ul.setAttribute("aria-label", `${g.title || ""} 영상 목록`.trim());
+      if (!urls.length) {
+        ul.innerHTML = Array.from({ length: 2 }, () =>
+          '<li><div class="video video--empty" aria-hidden="true"><span class="video__play"></span><span class="video__label">Video slot</span></div></li>').join("");
+      }
       urls.forEach((url, i) => {
         const id = idOf(url);
         if (!id) return;
@@ -104,10 +122,10 @@
         a.target = "_blank";
         a.rel = "noopener";
         a.dataset.videoId = id;
-        a.setAttribute("aria-label", `영상 ${i + 1} 재생`);
+        a.setAttribute("aria-label", `${g.title ? g.title + " " : ""}영상 ${i + 1} 재생`);
         const img = new Image();
         img.alt = "";
-        img.loading = i < 3 ? "eager" : "lazy";
+        img.loading = count < 3 ? "eager" : "lazy";
         img.decoding = "async";
         img.src = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
         // maxres 가 없는 영상은 120px 짜리 회색 이미지가 오므로 hq 로 교체
@@ -115,10 +133,13 @@
         img.addEventListener("error", () => { if (!img.src.includes("hqdefault")) img.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`; });
         a.append(img, Object.assign(document.createElement("span"), { className: "video__play", ariaHidden: "true" }));
         li.append(a);
-        list.append(li);
+        ul.append(li);
+        count++;
       });
-      list.querySelectorAll(".reveal").forEach((el) => { if (REDUCED || !("IntersectionObserver" in window)) el.classList.add("is-in"); else if (revealIO) revealIO.observe(el); else el.classList.add("is-in"); });
-    }
+      box.append(ul);
+      list.append(box);
+    });
+    list.querySelectorAll(".reveal").forEach((el) => { if (REDUCED || !("IntersectionObserver" in window)) el.classList.add("is-in"); else if (revealIO) revealIO.observe(el); else el.classList.add("is-in"); });
   }
 
   /* 7-b) 팝업 뷰어: Works 영상(유튜브) · About 사례 문서(구글 드라이브)를 사이트 안에서 표시 */

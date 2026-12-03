@@ -641,6 +641,19 @@ html { overscroll-behavior: none; }
 .video--empty .video__play { opacity: 0.55; }
 .video--empty span.video__label { position: absolute; z-index: 1; left: 16px; bottom: 14px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 
+/* Works: 영상 묶음 (videos.js 의 VIDEO_GROUPS) — rows: 층으로 위아래 · cols: 칸으로 좌우 */
+.vgroup + .vgroup { margin-top: clamp(44px, 7vh, 72px); padding-top: clamp(44px, 7vh, 72px); border-top: 1px solid var(--line); }
+.vgroups[data-layout="cols"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vgroups[data-layout="cols"] .vgroup { padding-inline: 0 clamp(16px, 2vw, 28px); }
+.vgroups[data-layout="cols"] .vgroup + .vgroup { margin-top: 0; padding: 0 0 0 clamp(16px, 2vw, 28px); border-top: 0; border-left: 1px solid var(--line); }
+.vgroups[data-layout="cols"] .videos { grid-template-columns: 1fr; }
+@media (max-width: 760px) {
+  .vgroup + .vgroup { margin-top: 48px; padding-top: 48px; }
+  .vgroups[data-layout="cols"] { grid-template-columns: 1fr; }
+  .vgroups[data-layout="cols"] .vgroup { padding: 0; }
+  .vgroups[data-layout="cols"] .vgroup + .vgroup { margin-top: 48px; padding: 48px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+
 /* Works — in-page video modal */
 .vmodal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: clamp(16px, 4vw, 56px);
   background: rgba(4, 6, 5, 0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: vmodalIn 0.3s var(--ease); }
