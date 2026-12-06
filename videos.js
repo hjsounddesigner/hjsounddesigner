@@ -25,4 +25,12 @@ window.VIDEO_GROUPS = [
       "https://www.youtube.com/watch?v=aBb8b4xjY7Q", //       애니메이션 릴
     ],
   },
+  {
+    title: "Composition",
+    sub: "작곡",
+    videos: [
+      "https://www.youtube.com/watch?v=hGcpKlSyI9I", //       작곡 1
+      "https://www.youtube.com/watch?v=i517DqGzhvk", //       작곡 2
+    ],
+  },
 ];
