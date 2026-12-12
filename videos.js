@@ -21,7 +21,7 @@ window.VIDEO_GROUPS = [
     sub: "인게임 사운드 디자인",
     videos: [
       "https://www.youtube.com/watch?v=f3ys7c31-N4", //       팬텀 블레이드 제로
-      "https://www.youtube.com/watch?v=_DwPyFl8_zc&t=7s", //  갓 오브 워
+      "https://www.youtube.com/watch?v=mPiz2rEvh2Q", //       갓 오브 워
       "https://www.youtube.com/watch?v=aBb8b4xjY7Q", //       애니메이션 릴
     ],
   },
