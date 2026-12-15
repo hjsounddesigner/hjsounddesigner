@@ -33,6 +33,13 @@ window.VIDEO_GROUPS = [
     ],
   },
   {
+    title: "UI",
+    sub: "UI 사운드 디자인",
+    videos: [
+      "https://www.youtube.com/watch?v=CRm5EHwePfA", //       리그 오브 레전드
+    ],
+  },
+  {
     title: "Composition",
     sub: "작곡",
     videos: [
