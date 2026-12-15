@@ -7,6 +7,13 @@
 // 묶음의 videos 가 비어 있으면 빈 슬롯(자리 표시)이 보입니다.
 window.VIDEO_GROUPS = [
   {
+    title: "AI",
+    sub: "ElevenLabs · Suno 활용 사운드 디자인",
+    videos: [
+      "https://www.youtube.com/watch?v=4z-VXR3mw5Q", //       퍼스트 디센던트 × 니어 오토마타
+    ],
+  },
+  {
     title: "Trailer",
     sub: "트레일러 사운드 디자인",
     videos: [
